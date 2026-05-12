@@ -1,0 +1,299 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+
+<title>Fitness Booking</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+
+<style>
+*{
+box-sizing:border-box;
+-webkit-tap-highlight-color:transparent;
+}
+
+body{
+margin:0;
+font-family:'Manrope',sans-serif;
+background:#f7f3ef;
+color:#111827;
+}
+
+.container{
+max-width:480px;
+margin:auto;
+padding:18px;
+padding-bottom:120px;
+}
+
+.title{
+font-size:40px;
+font-weight:800;
+line-height:1.05;
+margin-top:30px;
+margin-bottom:12px;
+}
+
+.subtitle{
+color:#6b7280;
+margin-bottom:28px;
+}
+
+.card{
+background:white;
+border-radius:24px;
+padding:18px;
+margin-bottom:18px;
+box-shadow:0 8px 30px rgba(0,0,0,0.05);
+}
+
+.label{
+font-size:13px;
+font-weight:700;
+color:#9ca3af;
+margin-bottom:14px;
+}
+
+.grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;
+}
+
+.slots{
+display:grid;
+grid-template-columns:1fr 1fr 1fr;
+gap:10px;
+}
+
+.btn{
+border:none;
+background:#f3f4f6;
+padding:15px;
+border-radius:18px;
+font-weight:700;
+}
+
+.btn.active{
+background:#111827;
+color:white;
+}
+
+textarea{
+width:100%;
+min-height:90px;
+border:none;
+background:#f3f4f6;
+border-radius:18px;
+padding:16px;
+font-family:'Manrope',sans-serif;
+}
+
+.submit{
+width:100%;
+border:none;
+background:#111827;
+color:white;
+padding:18px;
+border-radius:20px;
+font-size:16px;
+font-weight:800;
+margin-top:16px;
+}
+
+.success{
+display:none;
+background:#ecfdf5;
+padding:16px;
+border-radius:18px;
+margin-top:16px;
+font-weight:700;
+color:#065f46;
+}
+
+.booking{
+background:white;
+border-radius:18px;
+padding:16px;
+margin-top:12px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="title">
+Запис на<br>тренування
+</div>
+
+<div class="subtitle">
+Wellness • Fitness • Stretching
+</div>
+
+<div class="card">
+<div class="label">ОБЕРІТЬ ДАТУ</div>
+<div class="grid" id="dates"></div>
+</div>
+
+<div class="card">
+<div class="label">ОБЕРІТЬ ЧАС</div>
+<div class="slots" id="slots"></div>
+</div>
+
+<div class="card">
+
+<div class="label">КОМЕНТАР</div>
+
+<textarea id="comment" placeholder="Побажання до тренування..."></textarea>
+
+<button class="submit" onclick="book()">
+✨ Підтвердити запис
+</button>
+
+<div class="success" id="success">
+🤍 Ви успішно записані
+</div>
+
+</div>
+
+<div class="card">
+
+<div class="label">АКТИВНІ ЗАПИСИ</div>
+
+{% for booking in bookings %}
+<div class="booking">
+📅 {{ booking[0] }}<br>
+⏰ {{ booking[1] }}<br>
+💬 {{ booking[2] }}
+</div>
+{% endfor %}
+
+</div>
+
+</div>
+
+<script>
+
+let selectedDate = null;
+let selectedTime = null;
+
+const dates = document.getElementById('dates');
+const slots = document.getElementById('slots');
+
+function loadDates(){
+
+    const today = new Date();
+
+    for(let i=0;i<7;i++){
+
+        const d = new Date();
+        d.setDate(today.getDate()+i);
+
+        const apiDate = d.toISOString().split('T')[0];
+
+        const visual = d.toLocaleDateString(
+            'uk-UA',
+            {
+                day:'2-digit',
+                month:'2-digit'
+            }
+        );
+
+        const btn = document.createElement('button');
+
+        btn.className = 'btn';
+        btn.innerText = visual;
+
+        btn.onclick = ()=>{
+
+            document.querySelectorAll('#dates .btn')
+            .forEach(x=>x.classList.remove('active'));
+
+            btn.classList.add('active');
+
+            selectedDate = apiDate;
+        };
+
+        dates.appendChild(btn);
+    }
+}
+
+function loadSlots(){
+
+    const arr = [
+        '10:00','11:00','12:00',
+        '13:00','14:00','15:00',
+        '16:00','17:00','18:00',
+        '19:00','20:00'
+    ];
+
+    arr.forEach(time=>{
+
+        const btn = document.createElement('button');
+
+        btn.className = 'btn';
+        btn.innerText = time;
+
+        btn.onclick = ()=>{
+
+            document.querySelectorAll('#slots .btn')
+            .forEach(x=>x.classList.remove('active'));
+
+            btn.classList.add('active');
+
+            selectedTime = time;
+        };
+
+        slots.appendChild(btn);
+    });
+}
+
+async function book(){
+
+    if(!selectedDate || !selectedTime){
+        alert('Оберіть дату та час');
+        return;
+    }
+
+    const comment =
+        document.getElementById('comment').value;
+
+    const response = await fetch('/api/book', {
+        method:'POST',
+        headers:{
+            'Content-Type':'application/json'
+        },
+        body:JSON.stringify({
+            date:selectedDate,
+            time:selectedTime,
+            comment:comment
+        })
+    });
+
+    const data = await response.json();
+
+    if(data.success){
+
+        document.getElementById('success')
+        .style.display = 'block';
+
+        setTimeout(()=>{
+            location.reload();
+        },1000);
+
+    }else{
+        alert(data.message);
+    }
+}
+
+loadDates();
+loadSlots();
+
+</script>
+
+</body>
+</html>
